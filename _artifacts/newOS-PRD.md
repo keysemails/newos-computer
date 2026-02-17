@@ -49,7 +49,7 @@ The system is composed of **6 modules** organized into **3 architectural layers*
 
 ┌─────────────────────────────────────────────────────────────────┐
 │                       STORE (Append-only)                      │
-│  Domain / Goal / Project / Space / session-<uuid>.md           │
+│  Downloads/ │ Domain / Goal / Project / Space / session-<uuid> │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -454,7 +454,13 @@ export const SessionTraceSchema = z.object({
 
 ### Path Contract
 ```
-~/newOS/Store/<domain>/<goal>/<project>/<space>/session-<uuid>.md
+~/newOS/Store/
+├── Downloads/                              <-- Centralized file repository
+│   ├── <uuid>-<original-filename>.ext      <-- Canonical copy of every uploaded file
+│   └── index.jsonl                         <-- Append-only ingest ledger
+├── <domain>/<goal>/<project>/<space>/
+│   ├── session-<uuid>.md                   <-- Session trace
+│   └── assets/                             <-- Symlinks / .asset.md pointers → Downloads/
 ```
 
 | Level | Description |
@@ -464,8 +470,44 @@ export const SessionTraceSchema = z.object({
 | **Project** | Project within a goal |
 | **Space** | Local working context |
 | **Session** | Append-only markdown: trace, intent, outputs of a single interaction loop |
+| **Downloads** | Central repository for all uploaded/ingested files — shared across all Spaces |
 
-### Trace Events (minimum set)
+### 4.1 Downloads (Centralized File Repository)
+
+**Role:** Single canonical location for every user-uploaded or system-ingested binary file. Spaces never store heavy files directly — they link to Downloads.
+
+#### Ingest Flow
+1. User uploads a file via Web UI or drops it into a Space
+2. Gateway writes the file to `~/newOS/Store/Downloads/<uuid>-<original-filename>.ext`
+3. Gateway appends an entry to `Downloads/index.jsonl`:
+   ```jsonl
+   {"id":"<uuid>","filename":"photo.jpg","mime":"image/jpeg","bytes":245760,"source_space":"04_engineering/newos/dev/main","timestamp":1708200000}
+   ```
+4. A **symlink** (or `.asset.md` pointer) is created in the originating Space's `assets/` directory pointing back to the canonical file in `Downloads/`
+5. Navigator (Module 5) indexes the new file via `@parcel/watcher`, making it instantly searchable
+
+#### Asset Pointer Contract (`.asset.md`)
+```yaml
+---
+id: <uuid>
+kind: asset
+name: photo.jpg
+mime: image/jpeg
+bytes: 245760
+source: Store/Downloads/<uuid>-photo.jpg
+linked_from:
+  - 04_engineering/newos/dev/main
+tags: [type:image, source:upload]
+---
+```
+
+#### Why Downloads lives inside Store
+- **Keeps `jj` history lightweight** — binary files in one git-ignored directory; Spaces only track small pointer files
+- **Universal access** — any Space or agent can reference any file without re-uploading
+- **Append-only semantics** — matches Store's immutable philosophy; files are never overwritten
+- **Single ingest path** — Gateway always writes to `Downloads/` regardless of source (UI upload, voice command, trigger)
+
+### 4.2 Trace Events (minimum set)
 - `job_received`
 - `registry_listed` (path, count)
 - `grep_ran` (query, hits)
@@ -476,6 +518,7 @@ export const SessionTraceSchema = z.object({
 - `step_started` / `step_completed`
 - `tool_called` (tool name, args hash, duration)
 - `file_written` (path, bytes, diff summary)
+- `file_ingested` (download_id, filename, mime, bytes)
 - `run_completed` / `run_failed` (reason)
 
 ---

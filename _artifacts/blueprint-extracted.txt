@@ -1,0 +1,1587 @@
+      newOS 
+                                             
+       
+      To: Claude Code (Lead Autonomous AI Engineer) 
+      From: Boris Cherny 
+      Subject:  Master  Architecture PRD: Darwin Harness v0.1 (macOS-Native Agentic 
+      Kernel) 
+      Status: Canonical Execution Blueprint 
+                                             
+      1. Product Thesis & Engineering Mandate 
+      We  are  building  the  Darwin  Harness  v0.1,  a  strictly  local-first,  macOS-native 
+      autonomous operating environment. 
+      We are discarding bloated orchestration frameworks, remote vector databases, and 
+      fragile while(true) polling scripts. Instead, we are building a mathematically rigorous, 
+      functional operating system for cognitive labor. The core engine of the harness is 
+      OpenCode.ai, augmented by an A2UI React GUI and voice-first input. 
+       The kernel that binds them is purely Darwin-native: launchd for process supervision, 
+       Unix  Domain  Sockets  (UDS)  for  sub-millisecond  Inter-Process  Communication 
+       (IPC),  Jujutsu  (jj)  for  cryptographic  time-travel  (state  mutation),  and  Bun  for 
+       hyper-fast TypeScript execution. 
+       The Filesystem is the ONLY API. We use a strict Unidirectional Data Flow. The 
+       system  contains  exactly  zero  persistent  databases;  everything  is  plain  text 
+       (Markdown/JSON/TS) version-controlled by jj. 
+       Your  mandate,  as  Claude  Code,  is  to  ingest  this  architecture  and  sequentially 
+       implement the directory scaffolding, the strict Zod schemas, the Bun daemons, the 
+       Unix socket bindings, and the macOS launchd plists that bring this to life. 
+                                                   
+       2. The Invariant Filesystem Layout (Canonical ABI) 
+       The foundational principle of this harness is its invariant directory structure. Context 
+       is  not  retrieved  via  fuzzy  vector  search;  it  is  deterministically  routed  via  explicit 
+       filesystem paths. You must scaffold and enforce these three primary trees: 
+       A. The Core (~/newOS/Core/) 
+       The core engine never changes and never gets disrupted. 
+         ●  /opencode-kernel/: The OpenCode headless instance and native tool 
+          integrations. 
+         ●  /react-gui/: The A2UI React renderer substrate. 
+         ●  /gateway/: The Committer, queue state machine, and event router. 
+         ●  ~/.newos/run/: Ephemeral Unix sockets (asr.sock, ui.sock) and PID files. 
+       B. Controls (The Meta-Cognitive Layer) (~/newOS/Controls/) 
+       Controls are the execution and meta-cognitive layer. Whenever the system receives 
+       a  prompt,  it  instantly  reads  this  directory  to  gain  awareness  of  all  available 
+       capabilities via recursive agentic search. 
+         ●  /agents/: Persona pointers, boundary definitions, and tool allowlists 
+          (.agent.md). 
+         ●  /skills/: OpenCode-native SKILL.md files (Zod-typed I/O boundaries). 
+         ●  /models/: Model registries and routing rules (latency vs. cost tiers). 
+         ●  /tools/: Local capability wrappers and MCP (Model Context Protocol) server 
+          cards. 
+         ●  /workflows/ (Plans): Deterministic executable DAGs (PLAN.md). 
+         ●  /programs/: Raw TS/Python executable functions. 
+         ●  /a2ui/: The React component catalogue mapped to JSON-patch surfaces. 
+       C. The Store (Execution Memory) (~/newOS/Store/) 
+       Every  interaction  generates  state  stored  hierarchically.  This  ensures  absolute 
+       traceability without a vector database. 
+         ●  Path Contract: 
+          ~/newOS/Store/<domain>/<goal>/<project>/<space>/session-<uuid>.md 
+         ●  Domain: Exactly 1 of 17 invariant life/work domains (e.g., 04_engineering, 
+          07_finance). 
+         ●  Goal & Project: The specific teleological targets. 
+         ●  Space: The local working context. 
+         ●  Session: An append-only Markdown file capturing the trace, intent, and 
+          outputs of a single interaction loop. 
+                                                   
+       3. The 4-Module Unidirectional Architecture 
+       To prevent race conditions, prompt injections, and infinite loops, you will implement a 
+       rigid, 4-stage CQRS pipeline. No single module does both "thinking" and "doing." All 
+       IPC is strictly via Unix Sockets (~/.newos/run/*.sock). 
+       Module 1: The Sensorium (Darwin Substrate) 
+         ●  Role: Translates physical inputs (Voice/Time/FS) into typed JSON intents and 
+          renders A2UI output. Knows nothing about logic. 
+         ●  What Claude Code will build: 
+            ○  asrd (ASR Daemon): Captures microphone audio, runs deterministic 
+              canonicalization using Space-local files, and pushes { type: "INTENT", 
+              text: "..." } over asr.sock. 
+            ○  uird (UI Daemon): Maintains the A2UI React surfaces. Accepts RFC 
+              6902 JSON patches over ui.sock to dynamically render UI, and 
+              captures user clicks to send { type: "UI_EVENT" } back. 
+            ○  triggerd: Parses cron/fswatch triggers from Controls/triggers/ and uses 
+              macOS launchd Calendar intervals to emit autonomous intents cleanly 
+              without background sleep loops. 
+       Module 2: The Cognitive LSP (CQRS Read-Model) 
+         ●  Role: An ephemeral, sub-millisecond Language Server replacing fragile 
+          Python polling scripts and vector DBs. 
+         ●  What Claude Code will build: 
+            ○  A Bun script using @parcel/watcher (C++ FSEvents) to natively monitor 
+              ~/newOS/Controls/. 
+            ○  On any file change, it parses Zod frontmatter and runs a fast SQL 
+              UPSERT into an ephemeral in-memory bun:sqlite database. 
+            ○  Exposes a fast searchfs(intent, inSchema, outSchema) local MCP Tool 
+              that the planner can query. Invariant: If the process dies, the SQLite DB 
+              vanishes and rebuilds from text files in 10ms on reboot. 
+       Module 3: The Pure Reducer (OpenCode Planner) 
+         ●  Role: The LLM reasoning engine. It has NO disk write access. It acts strictly 
+          as a mathematically pure function. 
+         ●  What Claude Code will configure: 
+            ○  Integrate OpenCode headless execution via its Node SDK, configured 
+              with default_agent: "plan". 
+            ○  It takes the Intent (Module 1) and queries the capabilities graph 
+              (Module 2). 
+            ○  It synthesizes an EffectDAG: a typed JSON representation of 
+              proposed tool calls and filesystem diffs, along with A2UI JSON patches 
+              for clarification if parameters are missing. 
+       Module 4: The Committer (Tool Gateway & Event Ledger) 
+         ●  Role: The single execution chokepoint. It enforces permissions, prompts for UI 
+          approval, executes commands, mutates state, and guarantees blast-radius 
+          security. 
+         ●  What Claude Code will build: 
+            ○  A Gateway middleware that intercepts the EffectDAG from OpenCode. 
+            ○  It evaluates permissions (allow/ask/deny). If "ask", it pauses and 
+              pushes an A2UI approval surface to uird. 
+            ○  If approved, it writes the files and instantly executes jj commit -m 
+              "Agent execution" using Jujutsu, providing cryptographic time-travel 
+              (instant undo). 
+            ○  Appends the exact trace (Hash, JSON intent, latency, valence) to the 
+              Space's trace.jsonl (Hash-Bound Event Sourcing). 
+           ○  Synchronously updates the LSP Indexer (Module 2) so the LLM never 
+            hallucinates on stale data. 
+                                             
+      4. Software Bill of Materials (SBOM) & The Native Stack 
+      Claude  Code,  you  must  adhere  strictly  to  these  open-source,  battle-tested 
+      dependencies. Do not use heavy orchestration frameworks (like PM2, LangChain, or 
+      Docker). 
+        1.  Orchestration: launchd (macOS native .plist daemon management). 
+        2.  IPC: Unix Domain Sockets (.sock files) for zero-network-stack latency. 
+        3.  Runtime: Bun (ultra-fast TypeScript/JS execution, built-in in-memory SQLite). 
+        4.  Filesystem Watcher: @parcel/watcher (Kernel-level C++ macOS FSEvents 
+         bindings). 
+        5.  Data Validation: Zod (every input/output between sockets and modules is 
+         strictly typed). 
+        6.  Version Control (Undo): Jujutsu (jj) for functional, Git-compatible atomic 
+         state mutation. 
+        7.  Cognitive Kernel: OpenCode.ai SDK + Anthropic MCP (Model Context 
+         Protocol) for standardized, sandboxed tool execution. 
+                                             
+      5. Execution Directives for Claude Code (Implementation Plan) 
+      To build this system, execute the following steps sequentially. Do not move to the 
+      next phase until the prior is rigorously scaffolded. 
+      Phase 1: Bootstrap the Invariant File System 
+        1.  Scaffold the ~/newOS/Controls/ tree (agents, skills, models, tools, workflows, 
+         programs, a2ui). 
+        2.  Scaffold the ~/newOS/Store/ tree with placeholder directories for the 17 
+         predefined domains. 
+        3.  Create the ephemeral runtime directories: ~/.newos/run/ (for .sock and .pid 
+         files) and ~/.newos/cache/. 
+        4.  Initialize the canonical root as a Jujutsu repository (jj git init). 
+      Phase 2: Scaffold the Darwin Daemons & Sockets 
+        1.  Write the shared Zod schemas (JobEnvelope, EffectDAG, UI_Patch, 
+         CapabilityCard) in a shared types.ts package. 
+        2.  Implement the Bun IPC socket listeners for uird and asrd. 
+        3.  Write the macOS launchd .plist files and place them in 
+         ~/Library/LaunchAgents/ (e.g., com.newos.asrd.plist). Ensure they use 
+         KeepAlive and route logs to ~/.newos/logs/. 
+      Phase 3: Implement the Cognitive LSP (Bun + SQLite) 
+        1.  Write the indexer.ts daemon using @parcel/watcher to monitor 
+         ~/newOS/Controls/. 
+        2.  Implement the Zod parsers that extract YAML frontmatter from OpenCode 
+         SKILL.md files. 
+        3.  Write the SQLite schema for the Ephemeral Read-Model (Tables: Capabilities, 
+         Dependencies). 
+        4.  Implement the searchfs MCP server tool. 
+      Phase 4: Implement the Committer & OpenCode Integration 
+        1.  Scaffold the Gateway runtime (Module 4) that listens to asr.sock. 
+        2.  Invoke OpenCode headlessly via its SDK to act as the Pure Reducer (Module 
+         3). 
+        3.  Intercept OpenCode's tool execution requests. Route them through the Zod 
+         permissions boundary. 
+        4.  Wrap every successful executed EffectDAG inside an atomic jj commit and 
+         append to the session's trace.jsonl. 
+      Phase 5: Loop Closure & A2UI 
+        1.  Write the default voice-listen, ui-confirm, and ui-clarify-form Skills (SKILL.md) 
+         in the Controls directory. 
+        2.  Provide a ./bin/newos-up bootstrap script that loads the daemons into 
+         launchctl and prepares the environment. 
+       
+       
+      Below is a modular PRD for a ﬁrst macOS prototype that “ﬁts into” the native Apple 
+      / macOS stack (launchd + Unix sockets + ﬁlesystem), while using OpenCode as the 
+      primary  harness  interface,  exactly  in  the  ways  its  architecture  already  supports 
+      (agents, skills, permissions, plugins, tools/MCP). (OpenCode) 
+      PRD: newOS Local Agent Kernel Prototype v0.1 (OpenCode-native) 
+        1.  Objective and product thesis 
+         Deliver a macOS-only, low-latency “agentic harness kernel” that uses the 
+         Unix ﬁlesystem as canonical memory (no database), supports voice input, 
+         and can render interactive A2UI components. The prototype must be stable 
+         under real usage: daemons supervised by launchd, deterministic recovery, 
+         observable logs/traces, and safe-by-default tool permissions. The system 
+         must be harness-agnostic at the substrate layer: OpenCode is the ﬁrst 
+         harness, but the ﬁle layout and IPC contracts must remain compatible with 
+         future harnesses. 
+        2.  Non-goals (to keep eﬀort low and stability high) 
+         No custom ASR research, no custom UI framework, no bespoke 
+         orchestration stack, no database, no distributed networking, no remote sync. 
+         No “agent framework” beyond OpenCode’s native agents + skills model and 
+         a small set of supervised local daemons. No attempt to perfectly bias ASR 
+         decoding; vocabulary preference is implemented as deterministic 
+         canonicalization plus UI conﬁrmation. 
+        3.  Target environment and constraints 
+         macOS only. Local-ﬁrst. Lowest practical latency: streaming ASR partials to 
+         UI, warm daemons, minimal process spawning in hot paths. All state is 
+         stored as ﬁles; any index is explicitly ephemeral and rebuildable. The system 
+         must “ﬁt” OpenCode’s extension model (tools/MCP + permissions + plugins 
+         + skills) rather than fork or rewrite OpenCode. 
+        4.  User stories 
+         Voice-ﬁrst command: As a user, I press-to-talk, see live transcript 
+         immediately, and conﬁrm an intended command with one tap if ambiguous. 
+         Agentic routing: As a user, once conﬁrmed, the system selects the right 
+         agent persona and/or skill (plan/build/space-speciﬁc) and executes with 
+         predictable permissions. 
+         Interactive clariﬁcation: As a user, if parameters are missing, the agent shows 
+         an A2UI form/chips instead of asking multiple text questions. 
+         Safe execution: As a user, risky actions require explicit approval; harmless 
+         reads can be automatic. OpenCode remains the governor of approvals. 
+         (OpenCode) 
+         Crash resilience: As a user, if the UI renderer or ASR daemon crashes, 
+         launchd restarts it, the session recovers, and I can continue with minimal 
+         disruption. 
+        5.  Success metrics and acceptance criteria 
+         Latency (perceived): time-to-ﬁrst-feedback ≤ 300ms after speech starts (UI 
+         shows “listening” + partial text begins). 
+         Stability: daemons survive 8 hours of normal use with no manual restarts; if a 
+         daemon crashes, it auto-recovers and continues. 
+         Risk: default conﬁg prevents silent execution of ﬁle writes and shell 
+         commands; approvals are enforced via OpenCode permissions. (OpenCode) 
+         Modularity: replacing OpenCode with another harness must not require 
+         migrating any canonical state (Spaces/Skills/Tools/Traces). 
+         Reproducibility: a clean install + launchd bootstrap yields the same runtime 
+         (no hidden state outside the deﬁned directories). 
+        6.  Architecture overview (OpenCode-native) 
+         The system is split into (A) the substrate kernel (ﬁles + supervised daemons + 
+         IPC), and (B) the harness layer (OpenCode UI/CLI + its 
+         agents/skills/permissions + optional plugins). 
+      A) Substrate kernel components (supervised by launchd) 
+        1.  asrd (ASR daemon) 
+         Responsibility: capture microphone audio (or accept audio stream), emit 
+         streaming transcription events (partial/ﬁnal + conﬁdence/stability). 
+         Contract: Unix domain socket at ~/.newos/run/asr.sock speaking 
+         JSONL. 
+        2.  uird (A2UI renderer daemon) 
+         Responsibility: maintain UI “surfaces” keyed by surfaceId; apply patches; 
+         forward user interaction events back to the agent kernel. 
+         Contract: Unix domain socket at ~/.newos/run/ui.sock speaking 
+         JSONL; optional local webview URL for display. 
+        3.  canonicalizer (fast deterministic vocabulary preference) 
+         Responsibility: map raw transcripts into canonical project vocabulary using 
+         Space-local ﬁles; produce candidates/uncertainties. This is intentionally 
+         deterministic and fast (no LLM in the hot loop). 
+         Contract: library or micro-daemon callable by the kernel; exposed to 
+         OpenCode as a tool. 
+        4.  optional routerd (message bus / trace fanout) 
+         Responsibility: unify event routing and trace logging; not required for v0.1 if 
+         direct sockets suﬃce. If included, it centralizes observability and makes 
+         adding new daemons trivial. 
+      B) Harness layer: OpenCode integration points 
+        1.  Agents: primary agents as “modes” 
+         OpenCode already supports primary agents (Build/Plan) and subagents; you 
+         can switch agents or invoke via @ mention. (OpenCode) 
+         For v0.1 stability and security, the default should be a primary agent that is 
+         conservative (e.g., “plan” as default agent) and escalates to “build” only 
+         when approved. OpenCode supports setting default_agent and requires 
+         it be a primary agent. (OpenCode) 
+        2.  Skills: ﬁlesystem-discoverable behavior modules 
+         All “voice UX,” “A2UI UX,” and “SearchFS routing” behavior is implemented 
+         as SKILL.md skills so OpenCode can discover and load them naturally. 
+         OpenCode skill discovery paths are explicit and already walk up to the git 
+         worktree; we should use .opencode/skills/<name>/SKILL.md for 
+         project-local skills. (OpenCode) 
+         Each skill uses required YAML frontmatter (name/description) with 
+         OpenCode’s naming rules. (OpenCode) 
+        3.  Tools/MCP: daemons exposed as OpenCode tools 
+         OpenCode supports built-in tools and can be extended with custom tools or 
+         MCP servers. (OpenCode) 
+         For stability, implement one “newos-mcp” server that wraps the daemons 
+         behind a single, versioned schema, so OpenCode sees a small set of tools, 
+         not a sprawling surface area. 
+        4.  Permissions: OpenCode as the safety governor 
+         All actions (shell, edit/write, external calls) are governed by OpenCode’s 
+         permission conﬁg (allow/ask/deny). (OpenCode) 
+         The v0.1 should ship with a secure default: edits denied by default, shell 
+         “ask,” read-only tools allowed. Adjust per Space if needed, but never silently 
+         widen scope. 
+        5.  Plugins: optional lifecycle glue 
+         OpenCode supports plugins loaded from .opencode/plugins/ or 
+         ~/.config/opencode/plugins/ and they can hook into events and 
+         customize behavior. (OpenCode) 
+         Use a small plugin only if needed for “session convenience” (e.g., auto-open 
+         the A2UI webview, health-check daemons). Keep this optional: the system 
+         must function without plugins to reduce fragility (plugins are also called out 
+         as a common source of issues in OpenCode Desktop). (OpenCode) 
+        7.  Canonical ﬁlesystem layout (ABI) 
+         Canonical (user-owned) root: ~/newOS/ 
+        ●  Spaces/<space>/ 
+           ○  vocab/lexicon.txt (canonical spellings, one per line) 
+           ○  vocab/aliases.json (rewrite rules, common mishearings) 
+           ○  skills/ (optional Space-local skills) 
+           ○  traces/ (append-only JSONL traces, session-scoped) 
+           ○  state/ (small, human-readable JSON snapshots; no DB) 
+      Project-local OpenCode integration: <repo>/.opencode/ 
+        ●  skills/<name>/SKILL.md (OpenCode-native skills) (OpenCode) 
+        ●  plugins/*.ts|*.js (optional) (OpenCode) 
+      Runtime (ephemeral): ~/.newos/ 
+        ●  run/ (Unix sockets, pidﬁles, session pointers) 
+        ●  cache/ (rebuildable indexes, partial transcripts, UI buﬀers) 
+      This separation is what allows multiple harnesses to share the same canonical state 
+      safely. 
+        8.  IPC contracts (minimal tool surface) 
+         Expose these through a single MCP server (preferred) or custom tools. 
+      Tool: asr_stream_start(space_id, mode) 
+      Returns: stream_id and begins streaming events: 
+        ●  asr_partial(text, stability, t) 
+        ●  asr_final(text, confidence, t0, t1) 
+        ●  speech_start/speech_end 
+      Tool: voice_canonicalize(space_id, raw_text) 
+      Returns: 
+        ●  canonical_text 
+        ●  candidates[] (if ambiguous) 
+        ●  uncertain_spans[] (oﬀset ranges) 
+        ●  applied_rewrites[] 
+      Tool: ui_surface_upsert(surface_id?, patch) 
+      Returns: surface_id, view_url? 
+      Tool: ui_wait_event(surface_id, timeout_ms) 
+      Returns: {event_type, payload} 
+      Tool: searchfs(space_id, query) 
+      Returns:  ranked  pointers  to  relevant  agent.md,  plan.md,  SKILL.md,  and  any 
+      reference ﬁles. 
+        9.  Core interaction ﬂows 
+      Flow A: Voice → immediate UI → commit 
+        1.  User triggers listening (hotkey or command). 
+        2.  uird shows a “Listening” surface instantly (no LLM). 
+        3.  asrd emits partials; uird patches transcript live. 
+        4.  canonicalizer runs on partials lightly for display, but the planner does not run 
+         heavy search/planning until commit. 
+        5.  On speech_end or stability threshold, canonicalizer produces canonical text 
+         + candidates. 
+        6.  If ambiguous, uird shows chips (candidate intents) and a conﬁrm button; 
+         otherwise shows conﬁrm. 
+        7.  User conﬁrms (UI event). 
+      Flow B: Commit → SearchFS → OpenCode agent/skill selection 
+        1.  Conﬁrmed canonical text becomes the single source input to the OpenCode 
+         session. 
+        2.  OpenCode loads relevant SKILL.md or agent persona based on SearchFS 
+         results and your skill taxonomy. Skill discovery and loading are purely 
+         ﬁlesystem operations. (OpenCode) 
+        3.  Plan agent drafts an execution plan and asks for approvals as needed based 
+         on permissions. (OpenCode) 
+        4.  On approval, build agent executes. 
+      Flow C: Clariﬁcation via A2UI 
+      When  missing  parameters  are  detected,  the  agent  emits  an  A2UI  form  surface 
+      rather than a text interrogation. The user ﬁlls it; uird sends a submit event; the agent 
+      continues with structured inputs. 
+        10. Conﬁguration defaults (secure + stable) 
+         OpenCode conﬁg (opencode.json): 
+        ●  default_agent: “plan” (primary agent) (OpenCode) 
+        ●  permission: 
+           ○  edit: deny (or ask) 
+           ○  bash: ask 
+           ○  webfetch: allow only if needed 
+           ○  newos_* (your MCP tools): allow (safe by design; no direct ﬁle writes 
+            except through OpenCode-governed tools) 
+      Subagents: for v0.1, avoid relying on subagents for permission boundaries because 
+      there  have  been  reports  of  subagent  permission  enforcement  issues  in  some 
+      versions.  Treat  subagents  as  “analysis-only”  until  you  pin  a  version  where 
+      enforcement is conﬁrmed. (GitHub) 
+        11. Reliability and observability requirements 
+        ●  launchd supervision for asrd/uird (KeepAlive, throttle restart). 
+        ●  Health endpoints: each daemon responds to ping on its socket. 
+        ●  Structured logs: JSONL per daemon in 
+         ~/.newos/logs/<daemon>.jsonl. 
+        ●  Trace ledger: append-only session trace under Spaces/<space>/traces/ 
+         (inputs, canonicalization, UI events, tool calls, approvals). 
+        ●  Recovery: on restart, uird can reload last surface state from a small snapshot 
+         in ~/.newos/cache/ui/<surface_id>.json. 
+        12. MVP scope checklist (what must ship in v0.1) 
+        ●  Directory bootstrap script (creates canonical tree). 
+        ●  asrd daemon (streaming partial + ﬁnal). 
+        ●  uird daemon (A2UI minimal renderer with surfaces + events). 
+        ●  newos-mcp server exposing the 4–6 tools above. OpenCode supports MCP 
+         servers as tool extensions. (OpenCode) 
+        ●  6–10 OpenCode skills (SKILL.md) that deﬁne the interaction doctrine: 
+           ○  voice-listen 
+           ○  voice-commit 
+           ○  ui-confirm 
+           ○  ui-clarify-form 
+           ○  searchfs-route 
+           ○  safe-execute 
+        ●  OpenCode conﬁg defaults (default agent + permissions). (OpenCode) 
+        13. Out-of-scope for v0.1 (explicitly deferred) 
+        ●  Multi-Space synchronization 
+        ●  Complex indexing beyond simple ﬁle search (anything heavy is ephemeral 
+         cache later) 
+        ●  Perfect ASR biasing at decoder level (kept simple: canonicalize + conﬁrm) 
+        ●  Complex UI catalog beyond a handful of components 
+        ●  Any kernel/Mach-port speciﬁc IPC optimizations (Unix sockets are enough 
+         initially) 
+       
+      (Past chat)(Past chat)(Past chat)(Past chat) 
+      Product Requirements Document (PRD): “Darwin Harness v0.1” (OpenCode-native, 
+      macOS-ﬁrst) 
+        1.  Purpose and design stance 
+      This prototype is a local-ﬁrst agentic harness that “ﬁts into” macOS rather than 
+      imposing a new orchestration stack. The lowest stable substrate is Darwin: launchd 
+      for lifecycle orchestration, ﬁlesystem for canonical memory, OS eventing 
+      (FSEvents/kqueue via a mature watcher) for triggers, and atomic ﬁlesystem 
+      operations for queueing. 
+      OpenCode is the cognitive worker: it does iterative traversal, plan synthesis, tool 
+      calling (including MCP), workﬂow execution, and provides the ﬁrst UI surface. This 
+      is aligned with OpenCode’s architecture: when you run OpenCode it starts a server 
+      and the TUI is just a client; the server exposes an OpenAPI endpoint used to 
+      generate the SDK. (OpenCode) 
+        2.  Goals 
+      A. Stability-ﬁrst autonomy on macOS 
+        ●  Always-on, supervised services (launchd), crash-safe queue, deterministic 
+         retries, minimal moving parts. 
+        ●  Event-driven triggers (ﬁle changes, timers; optional webhooks). 
+      B. File-canonical “cognitive artifacts” 
+        ●  A single pointer format (Markdown with small frontmatter “card headers”) for: 
+         models, skills, workﬂows/plans, python functions, MCP tool cards, and 
+         system prompts/agents. 
+        ●  All canonical state is local on disk; anything computed is a cache artifact you 
+         can delete and regenerate. 
+      C. LLM-driven iterative traversal (no embeddings) 
+        ●  Search is not “retrieve by vector similarity.” It is an explicit traversal loop: 
+         enumerate → read cards → open top-K → commit plan → execute. 
+        ●  Bounded exploration: hard caps on deep reads and plan synthesis 
+         complexity. 
+      D. Developer-grade traceability UI 
+        ●  Show operational traces: which pointers were inspected, which candidates 
+         were compared, which tool calls ran, which ﬁles changed, what plan was 
+         selected, why each step was chosen (short rubric), and a timeline of 
+         execution. 
+        ●  Not dependent on private chain-of-thought; instead produce structured trace 
+         events. 
+        3.  Non-goals (v0.1) 
+        ●  Distributed execution across multiple machines. 
+        ●  High-throughput message buses (NATS/Redis/Temporal) unless proven 
+         necessary. 
+        ●  Embeddings/vector DB. 
+        ●  Custom GUI from scratch; OpenCode TUI/Web is the initial shell, augmented 
+         by trace artifacts and optional lightweight viewers. 
+        4.  Key constraints and OpenCode-native leverage 
+      OpenCode-native capabilities we will lean on as defaults: 
+        ●  Client/server split: OpenCode runs a server; clients (TUI/web/SDK) drive it. 
+         (OpenCode) 
+        ●  Skills: SKILL.md ﬁles with YAML frontmatter and discoverability rules 
+         (including hiding via deny/permissions). (OpenCode) 
+        ●  Plugins: oﬃcial extension mechanism via event hooks and behavior 
+         customization. (OpenCode) 
+        ●  Providers: broad model/provider support with credential management. 
+         (OpenCode) 
+        ●  Web mode: available, but note web UI is proxied from a remote host in the 
+         current architecture and may have oﬄine constraints; plan for TUI-ﬁrst and 
+         treat web as optional until conﬁrmed workable in your environment. 
+         (OpenCode) 
+        5.  System architecture overview 
+      The system is three cooperating layers: 
+      Layer 0: Darwin “Agent Kernel” (no LLMs, deterministic) 
+        ●  launchd: keeps daemons alive; provides timer-based activation; optional 
+         socket activation. 
+        ●  Event sources: ﬁlesystem events via Watchman (recommended) or fswatch; 
+         timers via launchd. 
+        ●  Queue: ﬁlesystem spool directories with atomic renames for job claiming. 
+        ●  Capability boundaries: POSIX path scoping + OpenCode tool allowlists per 
+         job. 
+      Layer 1: Gateway + Worker (thin glue, no “thinking”) 
+        ●  Gateway: parses trigger pointer ﬁles, subscribes to event sources, normalizes 
+         events into job envelopes, writes jobs to queue, enforces dedupe + rate limits 
+         + concurrency locks. 
+        ●  Worker: claims jobs, invokes OpenCode headlessly (via local server + SDK), 
+         and stores run artifacts. 
+      Layer 2: OpenCode “Cognitive Runtime” 
+        ●  Traversal agent uses OpenCode’s tool layer to enumerate and inspect pointer 
+         ﬁles, compose/choose a plan, then execute workﬂows using tools/MCP and 
+         skills. 
+        ●  Produces run artifacts and trace events. 
+        ●  Provides initial interactive UI (TUI; optional web). 
+        6.  Filesystem layout (canonical) 
+      Everything is inspectable and git-versionable: 
+      ~/.darwin-harness/ 
+      registry/ 
+      agents/ (agent pointer ﬁles; OpenCode agent conﬁg + prompt) 
+      skills/ (OpenCode SKILL.md tree; includes traversal policies and catalogs) 
+      plans/ (plan/workﬂow pointers; can be SKILL.md or PLAN.md—see below) 
+      models/ (model cards) 
+      tools/ (MCP tool cards + local tool cards) 
+      functions/ (python function cards and invocation specs) 
+      triggers/ (trigger cards) 
+      queue/ 
+      ready/ 
+      running/ 
+      done/ 
+      dead/ 
+      runs/ 
+      <run_id>/ 
+      job.json 
+      trace.jsonl 
+      plan.selected.md (or plan.synthesized.md) 
+      artifacts/ 
+      logs/ 
+      state/ 
+      seen.sqlite (optional) 
+      locks/ 
+        7.  Pointer contracts (what “all the same format” means) 
+      Every pointer ﬁle begins with a tiny frontmatter “card header” optimized for LLM 
+      triage. The body is human-readable detail and may contain instructions/templates. 
+      Required ﬁelds across all pointer types: 
+        ●  id (stable, unique) 
+        ●  kind (agent | skill | plan | model | tool | function | trigger) 
+        ●  name 
+        ●  description (1–2 lines) 
+        ●  inputs (optional schema) 
+        ●  outputs (optional schema) 
+        ●  links (optional list of other ids) 
+      Type-speciﬁc ﬁelds: 
+      Agent pointers 
+        ●  model_ref 
+        ●  allowed_tools (allowlist) 
+        ●  allowed_paths (workspace root + read-only roots) 
+        ●  default_skills (ids) 
+      Skill pointers (native OpenCode SKILL.md) 
+        ●  must satisfy OpenCode’s frontmatter requirements and naming constraints. 
+         (OpenCode) 
+        ●  include a “trace events emitted” section (so trace is consistent). 
+      Plan pointers 
+      Two viable v0.1 implementations: 
+        ●  “Plan as Skill”: represent executable workﬂows as SKILL.md that call other 
+         skills/tools in sequence. This maximizes native OpenCode leverage and 
+         minimizes new machinery. 
+        ●  “Plan as Markdown”: keep PLAN.md as your own contract, but provide a skill 
+         “execute_plan” that interprets it. This is slightly more code, but oﬀers a 
+         cleaner separation. 
+      Model pointers 
+        ●  provider identiﬁer, latency tier, cost tier, strengths, constraints, “when to use,” 
+         and compatibility with speciﬁc agents. 
+      Tool pointers 
+        ●  for MCP servers: capabilities summary, inputs/outputs, side eﬀects, auth 
+         requirements, “safe modes.” 
+        ●  for local tools: command wrappers and constraints. 
+      Function pointers 
+        ●  python module path/function signature, invocation method (tool/mcp), side 
+         eﬀects, expected runtime. 
+      Trigger pointers 
+        ●  source (fswatch | cron | webhook | manual) 
+        ●  match (path glob, schedule, endpoint) 
+        ●  target (agent id + entry skill/plan id) 
+        ●  policy (dedupe key template, concurrency key, rate limit, retry policy) 
+        8.  Core loop: iterative traversal without embeddings 
+      The traversal agent is an OpenCode agent proﬁle with constrained permissions: it 
+      can list/read registry, write plan artifacts, and emit trace events; it cannot perform 
+      destructive side eﬀects outside the plan execution phase. 
+      Traversal policy (enforced by a dedicated traversal skill): 
+        ●  Enumerate: list candidate pointers deterministically (directory listing and 
+         optional grep for keywords). 
+        ●  Card pass: read only frontmatter of candidates; compute a short scored 
+         shortlist. 
+        ●  Deep pass: open at most K full artifacts (K defaults to 5). 
+        ●  Commit: select an existing plan or synthesize a plan artifact referencing 
+         skills/tools/functions/models by id. 
+        ●  Validate: run a deterministic “preﬂight” (tools present, paths allowed, inputs 
+         exist). 
+        ●  Execute: hand oﬀ to executor agent (or switch mode) to run the plan. 
+        ●  Learn: write summaries (optional) and update trace. 
+      This is designed to “maximize LLM reliance” while keeping bounded I/O and 
+      bounded token use, which is where latency is actually won. 
+        9.  Tracing and UI 
+      Trace is a ﬁrst-class artifact: runs/<run_id>/trace.jsonl 
+      Trace event types (minimum set): 
+        ●  job_received 
+        ●  registry_listed (path, count) 
+        ●  grep_ran (query, hits) 
+        ●  candidates_scored (topN with rubric ﬁelds) 
+        ●  artifact_opened (id, depth=card/full) 
+        ●  plan_selected / plan_synthesized 
+        ●  preﬂight_ok / preﬂight_fail 
+        ●  step_started / step_completed 
+        ●  tool_called (tool name, args hash, duration) 
+        ●  ﬁle_written (path, bytes, diﬀ summary) 
+        ●  run_completed / run_failed (reason) 
+      UI strategy, v0.1: 
+        ●  Use OpenCode TUI as the control surface. 
+        ●  Make trace.jsonl and plan artifacts visible as “the truth” during the run. 
+        ●  Optional: add a small OpenCode plugin later to render the trace as a timeline 
+         panel; plugins are the intended extension hook. (OpenCode) 
+        10. Gateway and queueing (macOS-native, battle-tested) 
+      Event sources 
+        ●  Filesystem triggers: Watchman subscriptions (recommended) or fswatch. 
+        ●  Scheduled triggers: launchd StartInterval/StartCalendarInterval. 
+        ●  Optional webhooks: a tiny local HTTP listener that writes event payload ﬁles 
+         into registry/inbox/; the ﬁlesystem trigger treats “new inbox ﬁle” as the 
+         activation. 
+      Queue semantics 
+        ●  Job is a single JSON envelope written to queue/ready via atomic 
+         write+rename. 
+        ●  Worker claims by rename to queue/running. 
+        ●  Completion moves to done/dead. 
+        ●  Retries rewrite job with incremented attempt and next_attempt_at. 
+      Dedupe, concurrency, limits 
+        ●  Dedupe key computed from trigger id + event ﬁngerprint. 
+        ●  Concurrency key maps to a lock ﬁle in state/locks/ (atomic create). 
+        ●  Rate limits are enforced per trigger by a small SQLite “token bucket” table 
+         (optional but robust). 
+        11. OpenCode integration plan (how we stay native) 
+      A. Use OpenCode skills for nearly everything 
+        ●  Your catalogs (models, tools, functions, workﬂows) are exposed to the LLM 
+         as “catalog skills” that can enumerate and print card headers in a bounded 
+         format. 
+        ●  The traversal policy itself is a skill; selection of skills is done by OpenCode’s 
+         native skill loading toolchain. (OpenCode) 
+      B. Use OpenCode server + SDK for automation 
+        ●  The worker submits jobs to the OpenCode server via the oﬃcial SDK. 
+         (OpenCode) 
+        ●  This keeps your worker thin and avoids re-implementing session 
+         management. 
+      C. Extend via plugins only when necessary 
+        ●  If you need tighter instrumentation (auto-log tool calls, enforce policy 
+         centrally), implement one plugin rather than adding a second “framework.” 
+         (OpenCode) 
+        12. Prototype scope (what we build ﬁrst) 
+      Must-have v0.1 
+        ●  launchd service deﬁnitions for gateway and worker. 
+        ●  Spool queue directories + state machine. 
+        ●  Trigger parser for .trigger.md and two trigger types: 
+           1.  cron schedule 
+           2.  ﬁlesystem change 
+        ●  OpenCode traversal agent + traversal skill. 
+        ●  One catalog each: models, tools, functions, workﬂows (as pointers). 
+        ●  Plan commit + preﬂight + execution handoﬀ. 
+        ●  Trace.jsonl emission and a simple viewer path (at minimum: tail/pretty print; 
+         ideally: timeline in a lightweight viewer or OpenCode plugin). 
+      Nice-to-have v0.1 
+        ●  Optional OpenCode web UI usage (if your environment tolerates the remote 
+         UI proxy); otherwise treat as v0.2. (GitHub) 
+        ●  A minimal plugin to render traces in OpenCode. 
+        13. Acceptance criteria 
+        ●  You can add a new pointer ﬁle (model/skill/tool/function/workﬂow) and the 
+         traversal agent can discover it via deterministic enumeration, without any 
+         index rebuild. 
+        ●  A ﬁlesystem event triggers a job, which is queued durably, executed once (or 
+         retried deterministically), and results are stored in runs/<run_id>/. 
+        ●  The system produces a plan artifact that references pointer ids and executes 
+         it using OpenCode skills/tools. 
+        ●  The trace timeline is legible: it shows what was explored, what was chosen, 
+         and what executed, with timestamps and outcomes. 
+        ●  If gateway/worker crash mid-run, the queue state recovers on restart (running 
+         jobs are detected and either resumed or re-queued based on policy). 
+        14. Key risks and mitigations 
+        ●  Risk: OpenCode web UI reliance on remote assets reduces “oﬄine-native” 
+         stability. 
+         Mitigation: TUI-ﬁrst; web optional; treat traces as ﬁles so any viewer works. 
+         (GitHub) 
+        ●  Risk: “maximum reliance on LLMs” can explode token and I/O costs. 
+         Mitigation: card headers, strict K deep opens, summary caching, and 
+         preﬂight checks. 
+        ●  Risk: prompt injection via inbound payloads. 
+         Mitigation: gateway treats all inbound text as data; tool/network allowlists; 
+         path scoping; executor separation. 
+        15. Build plan (tight and low-risk) 
+      Phase 1: Kernel + queue (pure deterministic) 
+        ●  Implement directory structure. 
+        ●  Implement queue state machine with atomic renames. 
+        ●  Create launchd plists and verify supervision/restart. 
+      Phase 2: Triggers 
+        ●  Add cron triggers via launchd. 
+        ●  Add fs triggers via Watchman subscription → job write. 
+        ●  Add dedupe + concurrency locks. 
+      Phase 3: OpenCode traversal and plan commit 
+        ●  Author traversal agent + skills. 
+        ●  Implement “catalog skills” that emit bounded card lists for each pointer set. 
+        ●  Implement plan selection/synthesis and preﬂight skill. 
+      Phase 4: Trace-ﬁrst UX 
+        ●  Emit trace.jsonl in every run. 
+        ●  Add a minimal viewer path (and optionally an OpenCode plugin panel). 
+       
+       
+      To: Engineering & Product 
+      From: Boris Cherny 
+      Subject: Filesystem-as-API, Autonomy Modules, and the Native macOS Stack 
+      Status: Canonical V4 (Dependencies & Execution) 
+      1. Can newOS add triggers and skills just by adding them to the file 
+      system? 
+      Yes. In the V3 Architecture, the filesystem is the only API. 
+      If you want to teach newOS how to deploy to Vercel or query a local database, you 
+      do not use a web UI, run a migration, or edit a master configuration file. You simply 
+      drop a deploy_vercel.SKILL.md or a query.ts file into the ~/newos/PUBLIC/skills/ 
+      directory. 
+      Here is the exact mechanical flow: 
+        1.  macOS natively fires an FSEvents notification. 
+        2.  The Cognitive LSP (Module 2) catches the event instantly. 
+        3.  It parses the new file, extracts the Zod/TypeScript signature (e.g., Input: 
+         ProjectPath, Output: URL), and runs a fast SQL UPSERT into the ephemeral 
+         in-memory SQLite graph. 
+        4.  The very next time you speak to the agent (even 10 milliseconds later), the 
+         Planner (Module 3) queries SQLite, sees the new skill, and can route tasks to 
+         it. Zero server restarts required. 
+                                             
+      2. Can newOS enable more autonomy (like a heartbeat) as a separate 
+      module? 
+      Yes. And you achieve this by delegating time to the Operating System, not by 
+      writing a fragile while (true) sleep() loop. 
+      In "agent frameworks" like AutoGen or OpenClaw, heartbeats are often background 
+      threads inside the main application that drain laptop batteries, leak memory, and fail 
+      silently if the script crashes. In the newOS modular architecture, a Heartbeat is just 
+      an Event Source—architecturally identical to a voice command, but triggered by a 
+      clock. 
+      How to build the Heartbeat Module natively: 
+        1.  You drop a file called morning_briefing.trigger.yaml into 
+         ~/newos/SYSTEM/triggers/. 
+        2.  The file contains: schedule: "0 8 * * *" (8:00 AM) and intent: "Check unread 
+         emails and draft a daily summary." 
+        3.  A tiny, separate module called triggerd (Trigger Daemon) parses these files 
+         and registers them with macOS. 
+        4.  When 8:00 AM hits, macOS wakes the process up. triggerd pushes a typed 
+         JSON payload over the Unix Socket to the OpenCode Planner: { type: 
+         "CRON_INTENT", target: "morning_briefing.trigger.yaml" }. 
+        5.  The OpenCode Planner receives it, synthesizes the plan using the Gmail skill, 
+         executes it via the Committer, and goes back to sleep. 
+      Because of the Unix Socket interface, autonomy triggers are completely decoupled 
+      from the agent's "thinking" logic. You can add webhooks, filesystem-watch triggers, 
+      or cron heartbeats simply by dropping files. 
+                                             
+      3. The Native Tech Stack: Battle-Tested Dependencies 
+      To build this fast, native, and stable on macOS, do not reinvent the wheel. You 
+      must avoid bloated LLM wrappers and instead bind together hyper-optimized, 
+      well-documented, open-source C++/Rust/Zig tools. 
+       Here is your exact Software Bill of Materials (SBOM) to achieve this project 
+       rapidly: 
+       A. The OS Glue (macOS Native) 
+         ●  launchd (Native macOS): Do not use PM2, Docker, or systemd. launchd is 
+          the absolute sovereign of macOS processes. Write simple .plist files in 
+          ~/Library/LaunchAgents/ to supervise your daemons (uird, triggerd, the 
+          OpenCode Kernel). If a daemon crashes, macOS restarts it in milliseconds. 
+          You also use its StartCalendarInterval feature to natively trigger your 
+          heartbeat cron jobs directly from the OS. 
+         ●  Unix Domain Sockets (UDS): For Inter-Process Communication (IPC). Use 
+          native .sock files in ~/.newos/run/. They are 1000x faster than localhost HTTP, 
+          secured by standard Unix file permissions (chmod 600), and have zero 
+          network stack overhead. 
+       B. The Sensorium & Filesystem Watching 
+         ●  @parcel/watcher: (C++ bindings for Node/Bun). Do not use raw Node 
+           fs.watch or Python watchdog (they suffer from race conditions and dropped 
+           events on macOS). Parcel's watcher hooks directly into macOS FSEvents at 
+           the kernel level. This is what powers the instant, bug-free hot-loading of your 
+           skills and triggers. 
+       C. The Runtime & The Cognitive LSP 
+         ●  Bun (bun.sh): Drop Node.js and Python for the core orchestration. Bun is a 
+           wildly fast JavaScript/TypeScript runtime written in Zig. 
+            ○  Why Bun? It has natively compiled, ultra-fast SQLite (bun:sqlite) built 
+              right into the runtime. You use this for the ephemeral Cognitive LSP 
+              dependency graph. It also executes TypeScript files instantly without a 
+              build step. 
+         ●  Zod (zod.dev): The industry standard for TypeScript schema validation. 
+           Every SKILL.md frontmatter and every JobEnvelope JSON must be coerced 
+           through Zod. If a user drops a malformed file into the system, Zod throws a 
+           typed error, preventing system corruption. 
+       D. State Mutation & Undo (The Committer) 
+         ●  Jujutsu (jj): Built by Google engineers, jj is a functional, Git-compatible version 
+          control system written in Rust. It is significantly better for automated agents 
+          than Git because the working copy is always an implicit commit, and there is 
+          no detached HEAD state. The Committer runs jj commit automatically, giving 
+          you "cryptographic time-travel" (instant undo) out of the box if an autonomous 
+          heartbeat makes a mistake while you are away. 
+       E. The Cognitive Engine & Tool Layer 
+         ●  OpenCode (opencode.ai): Your headless cognitive engine. Do not write a new 
+          agent loop from scratch. Leverage OpenCode’s native ability to switch 
+          between Plan and Build agents, its tool-calling logic, and its plugin system. 
+         ●  Model Context Protocol (MCP): The open standard by Anthropic. This is 
+           your cheat code. If you want newOS to read GitHub, Slack, Notion, or local 
+           files, don't write custom API wrappers. Wrap your logic in an MCP Server. 
+           OpenCode natively speaks MCP, giving you instant, standardized, sandboxed 
+           tool execution. 
+       The Blueprint for Speed 
+       By adopting this specific stack, you delete tens of thousands of lines of code you 
+       would otherwise have to write and maintain: 
+         1.  You don't write cron schedulers or process managers: launchd handles it. 
+         2.  You don't write file watchers: @parcel/watcher handles it. 
+         3.  You don't write version control or diff logic: Jujutsu (jj) handles it. 
+         4.  You don't write LLM tool-calling loops: OpenCode handles it. 
+         5.  You don't write 3rd party API integrations: MCP handles it. 
+         6.  You don't write complex graph databases: Bun + SQLite handles it 
+          in-memory. 
+       Your only job as the platform engineer is to write the strict typed interfaces (Zod 
+       schemas) and the glue (Unix Sockets) that connect these world-class open-source 
+       projects together. This is how you build a production-grade, highly autonomous local 
+       OS in weeks instead of years. 
+       Here is the exact breakdown of how the V3 architecture handles the database 
+       constraint, how it aligns with the viral OpenClaw (formerly Moltbot/Clawdbot) 
+       ecosystem, and the critical differences in their capabilities. 
+       1. Is this done without a database? 
+       Yes. The canonical state is entirely database-free. 
+      In the synthesized V3 architecture, the filesystem combined with Jujutsu (jj) version 
+      control is the absolute source of truth. There is no PostgreSQL, MongoDB, or 
+      persistent vector database hoarding your data. 
+      However, to achieve the sub-millisecond latency required for the Cognitive LSP 
+      (Module 2) without relying on fragile Python polling scripts, the system utilizes an 
+      ephemeral in-memory SQLite database strictly as a CQRS (Command Query 
+      Responsibility Segregation) Read-Model. 
+        ●  Why this is elegant: The SQLite graph never holds source-of-truth data. On 
+         boot, the system instantly parses your SKILL.md files and .ts/.py ASTs and 
+         projects them into this in-memory table. It allows the OpenCode Planner to do 
+         instantaneous relational queries (e.g., "Find all tools that output 
+         'RefactoredCode' and require 'ReadAccess'"). 
+        ●  The Invariant: If the SQLite index corrupts, you simply delete it. It rebuilds 
+         from the raw text files in milliseconds. You get the speed and relational 
+         querying of a database with the absolute portability and ownership of plain 
+         text files. 
+                                             
+      2. Does it align with the design pattern of OpenClaw? 
+      Philosophically, yes. Architecturally, it fixes OpenClaw’s fatal flaw. 
+      Peter Steinberger’s open-source OpenClaw proved that users want local-first, 
+      file-based (SKILL.md, MEMORY.md), highly autonomous agents that live on their 
+      machines rather than in a vendor's cloud. newOS deeply aligns with this ethos: local 
+      ownership, Markdown/YAML as the interface, and modular extensibility. 
+      However, OpenClaw's architectural pattern is fundamentally a "loose script" 
+      model. It gives the LLM direct, unbounded access to the shell, browser, and 
+      filesystem. As recent cybersecurity reports from Cisco and CrowdStrike have 
+      highlighted, this creates an absolute security nightmare (the "lethal trifecta" of 
+      prompt injection, data exfiltration, and malicious third-party ClawHub skills). 
+      The newOS Synthesis takes the OpenClaw paradigm and applies strict 
+      Programming Language Theory (PLT) to it: 
+      Instead of letting the LLM directly execute tools, newOS implements a Functional 
+      Core. It treats the OpenCode Agent as a Pure Reducer (Module 3). The agent 
+      cannot touch the disk. It can only output a mathematically typed EffectDAG (a 
+       proposed plan). That plan is caught by the Committer / Tool Gateway (Module 4), 
+       which enforces security boundaries, asks for user UI approval, and only then 
+       executes the atomic jj commits. 
+       It is the OpenClaw dream, but wrapped in a mathematically rigorous, secure 
+       operating system kernel. 
+                                                   
+       3. What can newOS do that OpenClaw can't, and vice versa? 
+       What newOS can do that OpenClaw cannot: 
+         1.  Cryptographic Time-Travel (Undo for the Mind): Because every side-effect in 
+           newOS routes through the Committer as an atomic jj commit, if a workflow 
+           goes rogue or an agent breaks your codebase, you can type neos revert and 
+           instantly undo the agent's actions, memory, and state across the entire 
+           filesystem. OpenClaw modifies files destructively. 
+         2.  Declarative GUI Generation (A2UI): OpenClaw is fundamentally a 
+           text-based chatbot that lives in terminal windows and messaging apps. 
+           newOS acts as an operating system layer (uird) that allows the agent to 
+           dynamically render native, interactive React UI components (Forms, 
+           DiffViewers, Kanban boards) right on your screen via JSON patches. 
+         3.  Type-Safe Planning: Because newOS uses the Cognitive LSP to extract 
+          inputs and outputs from skills, the agent doesn't have to "guess" how to chain 
+          tools using prompt engineering. It uses type-inference to build guaranteed, 
+          deterministic execution paths (topological sorting) before spending a single 
+          token on execution. 
+         4.  Absolute Blast-Radius Security: A prompt injection attack in newOS will hit 
+          the Committer wall. The agent might "decide" to delete your project or 
+          exfiltrate a key, but the EffectDAG will be rejected by the Gateway's 
+          permission config before a single byte of disk I/O occurs. 
+       What OpenClaw can do that newOS cannot (By Design): 
+         1.  Omnichannel Chat Routing: OpenClaw is explicitly designed to be your proxy 
+           on WhatsApp, Telegram, Slack, and iMessage. It acts as a unified messaging 
+           gateway, allowing you to text your agent from your phone while on the go. 
+           newOS v0.1 is a local macOS cognitive environment; it is optimized for a 
+           user sitting at their machine using native voice and desktop UI. 
+         2.  Unattended "Heartbeat" Autonomy: OpenClaw relies heavily on a 
+          HEARTBEAT.md loop, waking up every 30 minutes to proactively read emails, 
+         check calendars, and text you summaries without being asked. newOS is 
+         strictly intent-driven (you speak/type to trigger it) to prevent runaway compute 
+         costs and ensure absolute human-in-the-loop control. 
+        3.  The "Wild West" Ecosystem: Because OpenClaw allows unrestricted 
+         execution, its ClawHub community has built thousands of skills instantly. You 
+         can drop in a script to control your Android phone or scrape a website, and 
+         the agent will figure it out. newOS's strict requirement for typed 
+         Inputs/Outputs and permission scopes means porting an arbitrary bash script 
+         into a newOS capability requires more developer rigor. 
+      Summary 
+      OpenClaw is a brilliant, highly-connected omnipresent automation router for chat 
+      apps that treats your computer like a playground. 
+      newOS is a secure, version-controlled, functional operating system for cognitive 
+      labor. They share the same DNA of "files as memory" and "local-first agents," but 
+      newOS treats execution as a compiled, typed, and auditable process rather than a 
+      raw bash script. 
+       
+       
+      The pragmatic, macOS-native constraints of the Darwin v0.1 Prototype (launchd, 
+      Unix sockets, OpenCode native tools) are the perfect physical vehicle. But to 
+      prevent that vehicle from turning into a fragile web of race conditions, polling scripts, 
+      and out-of-sync sidecars, we must power it with the mathematical rigor of the V2 
+      PLT proposal (Unidirectional Data Flow, CQRS, Pure Reducers, Hash-Bound Event 
+      Sourcing). 
+      We achieve this synthesis through a Strictly Modular Architecture. 
+      We divide the system into Four Independent Modules. Data flows in exactly one 
+      direction. No single module does both "thinking" (LLM inference) and "doing" (disk 
+      I/O) simultaneously. Because the boundaries are rigid and typed via JSON/IPC, you 
+      can mock any module to test the others instantly. 
+      Here is the synthesized blueprint. 
+                                             
+      MODULE 1: The Sensorium (Darwin Substrate) 
+      Role: Hardware I/O and presentation. This layer knows nothing about agents, 
+      filesystems, or logic. It translates physics (voice) into typed JSON, and typed JSON 
+      into pixels. Managed by macOS launchd for infinite uptime. 
+        ●  asrd: Captures audio, runs local deterministic ASR, and canonicalizes 
+         vocabulary. 
+        ●  uird: Maintains the A2UI React surfaces, applies JSON patches, and 
+         captures user clicks. 
+      The Interface (Unix Domain Sockets): 
+        ●  Outputs to Core: ~/.newos/run/asr.sock emits { type: "INTENT", text: 
+         "Refactor auth" }. ui.sock emits { type: "UI_EVENT", action: "approve", target: 
+         "diff_1" }. 
+        ●  Inputs from Core: ui.sock accepts { type: "UI_PATCH", surface_id: "chat", 
+         patch: [...] }. 
+      How to Test Independently: 
+        ●  ASR: Pipe a .wav file into asrd and assert the exact JSON intent is emitted 
+         over the socket. Zero LLM needed. 
+        ●  UI: Send an array of synthetic RFC 6902 JSON state patches to the ui.sock 
+         and use Playwright to assert the virtual DOM updates reactively. Zero 
+         backend needed. 
+                                             
+      MODULE 2: The Cognitive LSP (CQRS Read-Model) 
+      Role: Replaces fragile python polling gardeners and manual pointer.json sidecars. 
+      The file is the pointer. This module acts as a fast Language Server. It parses 
+      OpenCode SKILL.md frontmatter and .ts/.py ASTs, projecting them into a hyper-fast, 
+      ephemeral SQLite dependency graph. 
+        ●  No Polling: It watches the FS via macOS FSEvents purely to catch 
+         out-of-band human edits. Internal agent edits update it synchronously (via 
+         Module 4). 
+        ●  Flat Ontology: Folders don't dictate relationships; YAML tags do (tags: 
+         [domain:engineering]). 
+      The Interface (In-Memory SQL / MCP Server): 
+        ●  Input: Queries from the Planner: searchfs(intent, inputSchema, 
+         outputSchema). 
+        ●  Output: Returns a ranked array of typed Capability objects (Tools, Skills, 
+         Agents) and context files. 
+      How to Test Independently: 
+        ●  Mount a temporary /tmp/mock_mind directory containing 5 dummy .ts tools 
+         and 2 SKILL.md files. 
+        ●  Invoke the LSP Indexer. 
+        ●  Execute SQL queries against the in-memory SQLite DB to assert that exactly 
+         7 perfectly typed capability rows and their dependency edges were extracted 
+         flawlessly. 
+                                             
+      MODULE 3: The Pure Reducer (OpenCode Planner) 
+      Role: This is the OpenCode agent layer, but heavily constrained. It is treated as a 
+      Pure Function. It does not execute tools directly. It does not write to the filesystem. 
+        ●  Planning as Type Inference: If the intent demands Output: RefactoredCode, 
+         the Planner queries the LSP (Module 2) for capabilities that output 
+         RefactoredCode. It strings them together into a deterministic DAG. 
+      The Interface (OpenCode Core SDK): 
+        ●  Input: JobEnvelope (Intent + LSP Graph Context). 
+        ●  Output: EffectDAG (A proposed plan of tool calls / diffs) + A2UIFrames 
+         (Status updates). 
+      How to Test Independently: 
+        ●  Pass a hardcoded mock SQLite graph (e.g., "Tool A outputs X", "Tool B 
+         requires X") and a synthetic intent ("I want X") to the OpenCode Planner. 
+        ●  Disable LLM network access for deterministic routes. 
+        ●  Assert that the Planner outputs a mathematically valid JSON EffectDAG 
+         linking Tool B to Tool A. Zero disk I/O, zero actual tool execution. 100% 
+         reproducible. 
+                                             
+      MODULE 4: The Committer (Tool Gateway & Event Ledger) 
+       Role: The single chokepoint for all side-effects. The Committer takes the EffectDAG 
+       from the Planner, checks permissions, and does the work. 
+         ●  Atomic Commits: When a plan step finishes, it validates the diff and runs jj 
+          commit. 
+         ●  Synchronous Updates: In the exact same transaction, it updates the LSP 
+          Indexer (Module 2) so the LLM never hallucinates on stale data. 
+         ●  Hash-Bound Valence: Replaces the parallel .valence/ directory. It appends 
+          trace and valence events directly to Spaces/<space>/traces/trace.jsonl, 
+          cryptographically binding them to the jj hash (e.g., { type: 'VALENCE', 
+          targetHash: 'a1b2c3d4', score: +1 }). 
+       The Interface (OpenCode Plugin / Middleware): 
+         ●  Input: EffectDAG (from Module 3) + OpenCode Permission Config. 
+         ●  Output: Filesystem mutations, atomic jj commits, and trace.jsonl appends. 
+       How to Test Independently: 
+         ●  Pass a mock EffectDAG (e.g., write_file("test.md", "hello")) targeting an 
+          isolated /tmp/test-repo. 
+         ●  Assert the file exists and is correct. 
+         ●  Assert jj log shows a new commit. 
+         ●  Assert trace.jsonl has the correct budget deductions and commit hashes. 
+         ●  Assert out-of-scope executions (e.g., read("/etc/shadow")) throw a secure 
+          boundary error. 
+                                                   
+       The Unidirectional Data Flow in Action 
+       By strictly enforcing these modular boundaries, we eliminate race conditions entirely. 
+       Here is how a command flows through the synthesized architecture: 
+         1.  Sense (Module 1): The user speaks "Build a login form." asrd translates 
+          audio to text and sends { intent: "Build a login form" } over the Unix socket. 
+         2.  Read (Module 2): The OpenCode Kernel receives the intent. It instantly 
+          queries the SQLite graph via the searchfs tool. SQLite returns the 
+          React_Coder Agent persona, the NextJS_UI Skill, and the Write_File Tool 
+          based on their typed SKILL.md frontmatter. 
+         3.  Reduce (Module 3): The pure OpenCode Planner ingests the intent and 
+          capabilities. It synthesizes an EffectDAG (Plan): 
+           ○  Step 1: Run React_Coder using NextJS_UI rules. 
+           ○  Step 2: Output to Write_File. 
+        4.  Mutate (Module 4): The Tool Gateway catches the EffectDAG. It executes 
+         the LLM generation, intercepts the file write, enforces permissions, executes jj 
+         commit (Hash: a1b2c), appends to trace.jsonl, and synchronously updates 
+         the SQLite graph. 
+        5.  Render & Learn (Module 1 & 4): The Gateway streams { type: "COMMIT", 
+         hash: "a1b2c" } back to uird. The UI renders the diff. The user clicks 
+         "Approve". uird sends the click event back to the Gateway, which appends { 
+         type: "VALENCE", targetHash: "a1b2c", score: +1 } to the trace ledger. 
+      The result: The unbreakable stability of Darwin daemons, the native extensibility of 
+      OpenCode, and the bug-free rigor of a modern functional compiler. 
+       
+      The “gateway + queue” is the thin control plane that turns the outside world into 
+      replayable jobs, and enforces the boring invariants you need for trust: durability, 
+      ordering, throttling, retries, isolation, audit logs. OpenCode is excellent at “do the 
+      work once I have a task.” It is not, by default, an always-on event router that safely 
+      ingests arbitrary triggers and keeps running unattended. 
+      Concretely, the gateway is an ingress layer + dispatcher. It has adapters (cron, 
+      fswatch, webhook server, email, etc.), a normalizer (turn each incoming event into a 
+      canonical job envelope), a policy engine (rate limits, permissions, 
+      dedupe/idempotency), and a router (choose agent.md + plan.md + workspace). The 
+      queue is simply the durable buffer between ingestion and execution, so spikes don’t 
+      kill you, retries are clean, and every run is reproducible. 
+      You can implement the queue in three escalating ways, all compatible with your “.md 
+      registry” approach. 
+      Option A (most Unix, easiest): a file-queue. Gateway writes 
+      ~/.newos/queue/inbox/<job_id>.json (or .md), then atomically renames to 
+      ready/. Workers move jobs to running/, then to done/ or dead/. Retries are 
+      “put it back to ready with next_attempt_at.” This gives you durability, introspection, 
+      and diffability with almost no infrastructure. macOS launchd can keep the gateway 
+      daemon alive. 
+      Option B (middle): Redis-backed queue. Same job envelope, but concurrency and 
+      scheduling are easier. Still keep the “source of truth definitions” in .md; only the 
+      transient jobs live in Redis. 
+      Option C (full control-plane): an event/workflow engine 
+      (Inngest/Trigger.dev/Temporal). You get serious orchestration and observability. You 
+      still keep triggers/plans/agents in .md, but you compile them into handlers. 
+      Now the key question: can you avoid a separate gateway and do it “native agentic 
+      inside OpenCode”? 
+      You can, but only if you’re willing to accept that an agent will be responsible for 
+      reliability and security, which is exactly where you don’t want “agentic.” The moment 
+      you have webhooks and proactive triggers, you’re in adversarial territory (prompt 
+      injection, spam, malicious payloads) and in reliability territory (dedupe, retries, 
+      idempotency). Those should be deterministic, testable, and boring. 
+      The clean pattern is: deterministic gateway, agentic worker. 
+        1.  Gateway does: ingest → validate → normalize → decide “this is allowed” → 
+         enqueue. 
+        2.  OpenCode does: execute plan steps, call tools, write artifacts, summarize 
+         results. 
+        3.  Gateway does: observe completion → notify / emit new events. 
+      You can embed the gateway as an OpenCode plugin if you want a single “product,” 
+      but architecturally it’s still a gateway: an always-on daemon loop that is not 
+      “thinking,” just routing. The plugin can spawn it, configure it, expose commands, and 
+      surface status in the TUI, but keep the gateway logic non-agentic. 
+      Where MCP fits in this 
+      MCP is perfect for standardizing tool access, not for replacing the gateway. Think of 
+      MCP as the tool bus behind the worker: your plans call tools (filesystem, git, 
+      browser, database, etc.) through MCP servers so tool calling is uniform. That’s great. 
+      For triggers/webhooks, MCP can help in two ways: 
+        1.  Tools as “effectors”: once a job is running, the agent calls MCP tools to do real 
+         work (send message, create PR, query API). 
+        2.  Tools as “sensors”: you can have an MCP server that exposes “subscribe to 
+         events” or “poll events,” but you still need a deterministic consumer that 
+         decides what becomes a job and how it’s queued. Otherwise you end up with 
+         “the model is the scheduler,” which is fragile. 
+      So yes: some tools can be proactive (webhooks, subscriptions, polling). But 
+      “proactive tool” is just another event source. It should feed the gateway, not bypass 
+      it. 
+      A very practical design that matches your .md philosophy 
+      Keep .md as the registry. The gateway is a compiler + runner for those definitions. 
+        ●  triggers/*.trigger.md define “sources + filters + target plan/agent” 
+        ●  plans/*.plan.md define deterministic steps, including “use MCP tool X” 
+        ●  agents/*.agent.md define persona + permissions 
+      Gateway runtime: 
+        ●  watches triggers registry 
+        ●  runs adapters (cron, fswatch, webhook server) 
+        ●  writes jobs to queue 
+        ●  spawns OpenCode headless with: agent + plan + job payload + workspace 
+        ●  captures outputs into runs/<run_id>/ (logs, artifacts, structured result) 
+      Security and trust boundaries (don’t skip this) 
+      Anything inbound (webhook/email/web content) must be treated as untrusted input. 
+      The gateway should do basic validation and strict allowlists: which trigger IDs exist, 
+      which plans they can call, which tools those plans can use, which workspace paths 
+      are in-scope. Then the agent gets a constrained environment. This is how you 
+      prevent “someone pings my webhook and gets my agent to exfiltrate my home 
+      directory.” 
+      So: can you use an “agentic approach” to avoid the gateway? You can, but it will hurt 
+      you as soon as you have real triggers. The gateway is the membrane: deterministic 
+      ingress + queue + policy. OpenCode is the cortex: reasoning + execution. 
+      Here is the precise reality as of the current OpenCode architecture (based on docs, 
+      plugins, and repository behavior). The important distinction: OpenCode already 
+      contains a native agentic execution kernel, but does not yet contain a native 
+      event gateway / persistent orchestration layer. Almost all 
+      “planning/search/routing/looping” inside a single task is native; “multi-event 
+      autonomous operation” still needs an added layer. 
+       Below is the exact breakdown. 
+                                                      
+       1. Native agentic primitives already inside 
+       OpenCode 
+       These are first-class system capabilities — no external system required. 
+       Models 
+       Native: 
+         ●  Multi-provider model routing 
+         ●  Local + remote model switching 
+         ●  Per-agent model assignment 
+         ●  Runtime invocation via CLI / SDK 
+           OpenCode supports many providers and local models natively. (OpenCode) 
+       This means: 
+         ●  dynamic model routing inside plans = native 
+         ●  multi-model orchestration inside a session = native 
+                                                      
+       Agents 
+       Native: 
+         ●  configurable agents (prompt + tools + model) 
+         ●  primary agents + subagents 
+         ●  role-based switching inside sessions 
+         ●  built-in plan/read-only analysis agent 
+           OpenCode ships with multiple agents and switching logic. (GitHub) 
+       This gives: 
+         ●  persona routing 
+        ●  reasoning mode switching 
+        ●  plan vs execution agent separation 
+      This is a core routing primitive already present. 
+                                             
+      Tools 
+      Native: 
+        ●  built-in tool system 
+        ●  permissions system 
+        ●  MCP server compatibility 
+        ●  custom tool injection 
+         Tools can be extended or replaced through MCP. (OpenCode) 
+      This gives: 
+        ●  tool selection planning 
+        ●  tool routing 
+        ●  tool chaining 
+      This is already agentic. 
+                                             
+      Skills 
+      Semi-native (plugin-based but standardized): 
+        ●  skill discovery 
+        ●  lazy skill loading 
+        ●  skill invocation (skill_find, skill_use) 
+         Skill plugins allow dynamic capability injection. (GitHub) 
+      This provides: 
+        ●  searchable capability graph 
+        ●  composable reasoning primitives 
+      This is effectively a local capability routing graph. 
+                                             
+      Planning mode 
+      Native: 
+        ●  planning agent 
+        ●  multi-step reasoning 
+        ●  exploratory subagent search 
+         The plan agent exists explicitly for code exploration and planning tasks. 
+         (GitHub) 
+      This gives: 
+        ●  hierarchical reasoning 
+        ●  internal plan formation 
+        ●  stepwise execution preparation 
+                                             
+      Plugin system (critical) 
+      Native: 
+        ●  event hooks 
+        ●  behavior overrides 
+        ●  tool injection 
+        ●  lifecycle customization 
+         Plugins can hook into internal events and extend execution logic. (OpenCode) 
+      This is the native extension surface that allows turning OpenCode into a harness 
+      kernel. 
+                                             
+      Sessions / multi-agent runtime 
+      Native: 
+          ●  parallel sessions 
+          ●  multi-workspace operation 
+          ●  CLI programmable invocation 
+           CLI commands allow programmatic execution. (OpenCode) 
+        This gives: 
+          ●  batch execution 
+          ●  multi-agent concurrency 
+          ●  programmable orchestration 
+                                                        
+        Memory (not fully native but ecosystem-supported) 
+        Semi-native: 
+          ●  memory plugins (Supermemory, Mem0) 
+          ●  cross-session persistence 
+           Persistent memory is provided via plugins. (OpenCode) 
+        So: 
+          ●  episodic memory = plugin 
+          ●  semantic memory = plugin 
+          ●  reasoning memory = native context 
+                                                        
+        2. Capabilities that are partially native 
+        (require thin plugins) 
+        These fit naturally inside OpenCode but require configuration. 
+        Plans / Workflows 
+        OpenCode does not natively treat “plan.md workflows” as a first-class runtime object 
+        yet — but: 
+         ●  agents + tools + skills already provide the execution semantics 
+         ●  plugins can interpret plan.md 
+         ●  CLI invocation allows deterministic execution 
+       So workflows are one thin abstraction layer away from being native. 
+                                                     
+       Program chaining / pipelines 
+       Already possible because: 
+         ●  tools can run programs 
+         ●  agents can call tools 
+         ●  plugins can add programmatic chains 
+       But OpenCode does not yet provide a built-in DAG runtime. 
+                                                     
+       A2UI component rendering 
+       Not native: 
+         ●  requires plugin or external renderer 
+         ●  OpenCode is execution kernel, not UI runtime 
+                                                     
+       3. Capabilities NOT native (require 
+       external gateway layer) 
+       These are the only real missing pieces for a fully autonomous system. 
+       Event ingestion 
+       Not native: 
+         ●  webhook servers 
+         ●  cron triggers 
+         ●  inbox adapters 
+         ●  filesystem event orchestration 
+        OpenCode runs tasks, but does not act as a persistent event router. 
+                                                      
+        Durable queueing 
+        Not native: 
+         ●  retries 
+         ●  scheduling 
+         ●  dead-letter handling 
+         ●  concurrency governance 
+        Needs queue layer. 
+                                                      
+        Long-running autonomous loops across triggers 
+        Partially possible via plugin loops, but: 
+         ●  reliability guarantees absent 
+         ●  lifecycle management absent 
+        Requires gateway daemon. 
+                                                      
+        4. What OpenCode already makes “agentic 
+        natively” 
+        OpenCode already natively supports: 
+        Planning: 
+         ●  reasoning agent modes 
+         ●  hierarchical reasoning 
+       Searching: 
+         ●  skill discovery 
+         ●  tool selection 
+         ●  codebase exploration agents 
+       Routing: 
+         ●  agent switching 
+         ●  tool routing 
+         ●  model routing 
+       Looping: 
+         ●  multi-step tool loops 
+         ●  subagent delegation 
+         ●  session continuation 
+       This means the cognitive layer is already complete. 
+       What is missing is only: 
+         ●  temporal orchestration 
+         ●  external event routing 
+         ●  durable scheduling 
+       That is the gateway layer — not the reasoning layer. 
+                                                      
+       5. The key architectural insight 
+       OpenCode is already: 
+       agentic cognition kernel 
+       NOT: 
+       agentic operating system scheduler 
+       In other words: 
+       OpenCode already contains: 
+         ●  planning engine 
+         ●  search engine 
+         ●  routing engine 
+         ●  capability graph 
+         ●  execution runtime 
+       It does not yet contain: 
+         ●  persistent event bus 
+         ●  durable task scheduler 
+         ●  cross-trigger orchestration layer 
+       Those are infrastructure concerns, not intelligence concerns. 
+                                                   
+       6. How much of your target stack already 
+       fits inside OpenCode? 
+       Approximate coverage: 
+       Agentic reasoning and execution: ~80–90% already native 
+       Capability routing (skills/tools/agents/models): native 
+       Plan execution semantics: near-native 
+       Autonomous multi-event operation: not native 
+       Meaning: 
+       OpenCode is already an agentic kernel. 
+       What you need to add is only the operating scheduler membrane. 
+                                                   
+        7. The important consequence for your 
+        architecture 
+        You do NOT need to build: 
+          ●  a planner 
+          ●  a skill router 
+          ●  a tool executor 
+          ●  a multi-agent runtime 
+          ●  a reasoning loop engine 
+        Those already exist. 
+        You only need to build: 
+        Gateway → Queue → Worker adapter (OpenCode) 
+        That is why OpenCode is a very strong foundation for an OpenClaw-like system: the 
+        cognition layer is already solved; only the orchestration layer remains. 
+                                                         
+        8. Critical strategic insight (very 
+        important) 
+        Once you add: 
+          ●  .md trigger definitions 
+          ●  a lightweight gateway daemon 
+          ●  a queue 
+          ●  an OpenCode worker adapter 
+        you effectively transform OpenCode from: 
+        terminal coding agent 
+        into: 
+      general-purpose autonomous agent operating kernel 
+      which is precisely the architectural move that systems like OpenClaw are making — 
+      but you can reach it faster because OpenCode already exposes the primitives. 
+       
+      You want the “other half” (gateway + triggers + queue + retries + scheduling) to be 
+      as boring and battle-tested as the Unix world gets. On macOS, the obvious winners 
+      are: launchd for lifecycle, FSEvents for filesystem triggers, an embedded durable 
+      store for the queue (SQLite) or a pure file-queue, plus a small HTTP server for 
+      webhooks. None of this needs to come from the agent space. 
+      The best suited candidate, in practice, is a tiny daemon you own, built on top of 
+      these primitives. You do not buy a “gateway framework” so much as you assemble 
+      four mature components that already solved the hard parts. 
+        1.  Process supervision and “always-on” 
+         Use launchd. It is the native macOS supervisor and is designed for 
+         long-running agents/daemons with KeepAlive, standard out/err routing, 
+         on-demand start, etc. (Apple Developer) 
+         This eliminates a whole class of “how do I keep it running” engineering. 
+        2.  Filesystem triggers 
+         Use FSEvents through either: 
+        ●  fswatch (CLI; quickest path), or 
+        ●  chokidar (Node; if you’re writing the daemon in TS/JS), or 
+        ●  a native FSEvents binding if you’re in Swift/Rust. 
+      fswatch explicitly uses the macOS FSEvents monitor and is known to scale well for 
+      large trees. (emcrisostomo.github.io) 
+      Chokidar is the default “battle tested” watcher in Node land and normalizes fs 
+      events. (GitHub) 
+      This gives you a native “trigger surface” for your .md registry with essentially 
+      zero complexity tax. 
+        3.  Queue and durability 
+         Two obvious options: 
+      Option A: file-queue (most Unix, lowest risk) 
+      Atomic rename gives you correct “enqueue” semantics. You get human 
+      inspectability, trivial backups, and no external dependency. For a local-first harness, 
+      this is the simplest reliable queue. 
+      Option B: SQLite-backed queue (still local-first, stronger querying) 
+      SQLite is explicitly positioned as a reliable local storage layer (“competes with 
+      fopen”), and it’s mature enough to be your durable queue store. (SQLite) 
+      Use WAL mode for better concurrency (one writer, many readers) and good 
+      throughput under real use. (Tencent Cloud) 
+      This is the sweet spot if you want: dedupe keys, scheduling (“next_run_at”), retries, 
+      dead-lettering, and analytics without building it from scratch. 
+        4.  Webhook ingress 
+         A minimal HTTP server that just writes an event envelope to disk/SQLite. Pick 
+         the simplest mature server for your language: 
+        ●  Node: Fastify (or even bare http) 
+        ●  Go: net/http 
+        ●  Rust: axum 
+        ●  Python: Starlette/FastAPI 
+      Keep it intentionally dumb: validate signature, normalize payload, enqueue. The 
+      agent never touches raw inbound content until it’s wrapped in your canonical job 
+      envelope. 
+      How this complements OpenCode 
+      OpenCode remains the worker. Your gateway daemon does: 
+        ●  load triggers defined in .md 
+        ●  watch sources (FSEvents/cron/webhooks) 
+        ●  normalize → policy (allowlist, rate limit, dedupe) → enqueue 
+        ●  dispatch jobs to OpenCode headlessly (via CLI) and capture artifacts 
+      What’s “most obvious” as a stack on macOS 
+      If you want the lowest-risk, highest-stability, least-moving-parts path: 
+        ●  launchd (supervision) 
+        ●  fswatch or chokidar (FSEvents triggers) 
+        ●  file-queue first, then SQLite queue when you need stronger semantics 
+        ●  tiny webhook server (only if/when you need it) 
+      That combination does most of the work and is extremely hard to break. 
+      Where MCP fits cleanly 
+      MCP belongs on the worker side as the tool bus: OpenCode calls MCP tools during 
+      execution. MCP can also expose “sensor tools” (poll GitHub, read inbox, subscribe 
+      to events), but your gateway should still own: dedupe, retries, rate limits, job state, 
+      and audit logs. That’s the boundary that keeps the system stable. 
+      If you want one concrete “default choice” right now: start with file-queue + fswatch + 
+      launchd. Then, when you want scheduled retries, dedupe, and observability, migrate 
+      the queue state into SQLite (WAL) without changing your .md trigger/plan registry. 
+       
+      To: Claude Code (Lead Autonomous AI Engineer) 
+      From: Boris Cherny 
+      Subject: Technical Breakdown & IPC Contracts: The Recursive Agentic Runtime 
+      (Darwin Harness v0.1) 
+      Status: Canonical Execution Blueprint 
+      This document provides the definitive technical breakdown of how the native 
+      technologies in the Darwin Harness v0.1 interoperate. The primary goal of this 
+      architecture is to achieve recursive, deterministic searching and planning using 
+      OpenCode agents, augmented by search-heuristic plugins (like ralph-rlm), while 
+      strictly isolating side effects using Jujutsu (jj). 
+      The system's goal is teleological: An intent enters the Gateway, the Core recursively 
+      searches the Controls to formulate a plan, executes the plan against the Store, and 
+      a background Gardener recursively evaluates the results to write new capabilities 
+      back into the Controls. The Core never changes; the Controls and Store evolve 
+      continuously. 
+      Here is the exact technical breakdown of the technologies, their roles, and the strict 
+      API/IPC contracts you must implement. 
+                                             
+      1. Technology Roles & System Mapping 
+      We are mapping world-class, battle-tested tools to a functional operating system 
+      paradigm: 
+        ●  macOS (launchd & FSEvents): The immortal OS substrate. launchd 
+         guarantees daemons (ASR, UI, Gateway) never die. FSEvents (via 
+         @parcel/watcher) provides instant cache-invalidation for the capabilities 
+         graph, natively triggering the Cognitive LSP without CPU-draining polling. 
+        ●  Unix (Domain Sockets): The central nervous system. All inter-module 
+         communication happens over .sock files in ~/.newos/run/ using 
+         newline-delimited JSON (JSONL). This provides sub-millisecond, secure, 
+         zero-network-stack IPC. 
+        ●  Multilingual ASR (Meta): The sensory input. Models like Meta's 
+         SeamlessM4T or Whisper run natively in a dedicated asrd daemon, streaming 
+         audio chunks and canonicalizing spoken language into a strict JSON intent 
+         before it ever touches the reasoning layer. 
+        ●  OpenCode.ai: The Headless Cognitive Kernel. Acts purely as a Planner and 
+         Executor. It knows how to load tools (via MCP), swap models, and execute 
+         agent loops, but relies on our Gateway for event orchestration. 
+        ●  A2UI: The Adaptive Agentic UI. A React daemon (uird) that receives RFC 
+         6902 JSON Patches from OpenCode to instantly render clarification forms, 
+         diff viewers, and confirmation chips on the user's screen. 
+        ●  Jujutsu (jj): The State Mutator. A functional, Git-compatible version control 
+         system. Every agent action is wrapped in an atomic jj commit, providing 
+         cryptographic time-travel (undo) and absolute blast-radius security. 
+        ●  Plugins (ralph-rlm): The recursive evaluation engines. Plugins like ralph-rlm 
+         (Reinforcement Learning from Memory/Metrics) power two critical phases: 
+           1.  The Navigator: Scoring and pruning the capability tree during search. 
+           2.  The Gardener: Analyzing past sessions in the Store to automatically 
+            synthesize new Skills and Agents into the Controls layer. 
+                                             
+      2. The Search, Plan, and Recursive Loop 
+      As dictated by the architecture diagram, the Core employs a dual-model strategy to 
+      prevent token-explosion and latency bloat: 
+        1.  The Navigator (Qwen 1.5B + ralph-rlm): Performs fast, tree-based traversal 
+         of the Controls/ directory via the SQLite LSP. It rapidly reads Zod frontmatter 
+         of Agents, Skills, Tools, and Models. The ralph-rlm plugin scores paths (e.g., 
+         Path A: Use bash tool -> High Risk. Path B: Use react_component.SKILL.md 
+         -> Low Risk, High Match) using Monte Carlo Tree Search (MCTS). Search is 
+               always agentic file traversal—navigating pointers and deciding what is best 
+               based on the intent. 
+             2.  The Planner (Frontier Smart Model, e.g., Claude 3.5 Sonnet): Takes the 
+               high-probability shortlist of capabilities from the Navigator. There is exactly 
+               one inference by the smart model at the start to plan and build the 
+               execution DAG (Directed Acyclic Graph), and one at the end to synthesize 
+               the output. 
+             3.  The Gardener (Recursion): The Gardener and Navigator have 
+               complementary roles to maximize search efficiency. A background daemon 
+               watches the Store/. If a session yields a highly rated execution path, the 
+               Gardener extracts the logic and promotes it back to the Controls/ layer as a 
+               permanent memory.md, program.py, belief.md, skill.md, or agent.md. The 
+               system literally codes its own upgrades. 
+                                                                          
+          3. Strict Module Interfaces & Contracts (Implementation Guide) 
+          Claude Code, to prevent the architecture from turning into spaghetti code, you will 
+          isolate these modules using strict TypeScript/Zod contracts over Unix Sockets 
+          (~/.newos/run/*.sock). 
+          Contract A: The Gateway Ingress (gateway.sock) 
+          Inputs (Omnilingual ASR, Text Prompts, Services, Triggers) enter via Unix Sockets 
+          or Webhooks and are normalized into a JobEnvelope. 
+          TypeScript 
+             None
+              
+             import { z } from "zod"; 
+              
+             // Sent OVER: ~/.newos/run/gateway.sock 
+             export const JobEnvelopeSchema = z.object({ 
+               id: z.string().uuid(), 
+               source: z.enum(["OMNILINGUAL_ASR", "TEXT_PROMPT", "TRIGGER", 
+             "SERVICE"]), 
+               intent: z.string().describe("The canonicalized request"), 
+               context: z.object({ 
+                 domain: z.string(),     // e.g., '04_engineering' 
+                 goal: z.string(), 
+                 project: z.string(), 
+                 space: z.string(),      // pwd context 
+               }), 
+               timestamp: z.number() 
+             }); 
+             export type JobEnvelope = z.infer<typeof JobEnvelopeSchema>; 
+              
+          Contract B: The Cognitive LSP / Navigator Query (searchfs) 
+          OpenCode does NOT read the file system directly to find tools. It queries the 
+          Cognitive LSP via MCP. The Navigator uses this to rapidly traverse the Controls 
+          directory. 
+          TypeScript 
+             None
+              
+             // MCP Tool Endpoint: `searchfs(intent, requirements)` 
+             export const CapabilityCardSchema = z.object({ 
+               id: z.string(), 
+               kind: z.enum(["AGENTS", "MODELS", "SKILLS", "PROGRAMS", "TOOLS", 
+             "A2UI_COMPONENTS"]), 
+               name: z.string(), 
+               description: z.string(), 
+               inputs: z.record(z.any()).describe("Zod schema of required 
+             inputs"), 
+               outputs: z.record(z.any()).describe("Zod schema of guaranteed 
+             outputs"), 
+               rlm_heuristic_score: z.number().describe("Provided by ralph-rlm 
+             for pathfinding"), 
+               filepath: z.string() 
+             }); 
+             export type CapabilityCard = z.infer<typeof CapabilityCardSchema>; 
+              
+          Contract C: The Planner Output (EffectDAG) 
+          OpenCode is a pure reducer. It is strictly forbidden from executing commands 
+          directly. The Smart Model outputs this JSON graph instead of executing raw bash. 
+          TypeScript 
+             None
+              
+             // Output from OpenCode Planner -> sent to Gateway/Committer 
+             export const EffectDAGSchema = z.object({ 
+               plan_id: z.string().uuid(), 
+               synthesis_summary: z.string(), 
+               steps: z.array(z.object({ 
+                 step_id: z.string(), 
+                 capability_id: z.string().describe("References a CapabilityCard 
+             ID"), 
+                 action: z.enum(["EXECUTE_TOOL", "WRITE_FILE", "RENDER_UI", 
+             "DELEGATE_AGENT"]), 
+                 payload: z.record(z.any()), 
+                 depends_on: z.array(z.string()).describe("step_ids that must 
+             complete first"), 
+                 requires_approval: z.boolean() // Enforced strictly by Committer 
+               })) 
+             }); 
+             export type EffectDAG = z.infer<typeof EffectDAGSchema>; 
+              
+          Contract D: The Committer & A2UI Contract (ui.sock) 
+          When the EffectDAG contains a RENDER_UI action (e.g., asking the user for 
+          missing parameters), the Committer pauses and sends a UI Patch to uird. 
+          TypeScript 
+             None
+              
+         // Sent FROM Committer TO: ~/.newos/run/ui.sock 
+         export const UIPatchSchema = z.object({ 
+           type: z.literal("UI_PATCH"), 
+           surface_id: z.string(),  
+           patch: z.array(z.object({ 
+             op: z.enum(["add", "replace", "remove", "test"]), 
+             path: z.string(),      
+             value: z.any().optional() // A2UI Component JSON definition 
+           })), 
+           interactive: z.boolean().describe("If true, requires user input 
+         before Committer continues") 
+         }); 
+         export type UIPatch = z.infer<typeof UIPatchSchema>; 
+          
+         // Received FROM ~/.newos/run/ui.sock TO Committer 
+         export const UIEventSchema = z.object({ 
+           type: z.literal("UI_EVENT"), 
+           surface_id: z.string(), 
+           action: z.enum(["APPROVE_COMMIT", "REJECT", "FORM_SUBMIT"]), 
+           payload: z.record(z.any()).optional() 
+         }); 
+              
+          Contract E: The Store & Gardener Trace 
+          The Committer writes the output of the session to the Store, where the Gardener will 
+          pick it up. 
+          TypeScript 
+             None
+              
+             export const SessionTraceSchema = z.object({ 
+               filepath: 
+             z.string().regex(/^~\/newOS\/Store\/\w+\/\w+\/\w+\/\w+\/session-[a-f
+             0-9\-]+\.md$/), 
+               session_data: z.object({ 
+                 intent: z.string(), 
+                 jj_commit_hash: z.string().describe("Cryptographic proof of 
+             state mutation"), 
+                 artifacts_generated: z.array(z.string()), 
+                 valence: z.number().describe("+1 or -1 success score fed back to 
+             ralph-rlm") 
+               }) 
+             }); 
+              
+                                                                          
+          4. Claude Code: Your Immediate Execution Directives 
+      Your environment is structured. Your contracts are typed. 
+        1.  Initialize the TypeScript Types: Create a file packages/core/types.ts 
+         containing the exact Zod schemas defined above (JobEnvelope, 
+         CapabilityCard, EffectDAG, UIPatch, UIEvent, SessionTrace). 
+        2.  Scaffold the Unix IPC Handlers: Write the Bun socket listeners (asrd.ts, 
+         uird.ts, gatewayd.ts) that bind to ~/.newos/run/*.sock and utilize these Zod 
+         schemas to parse incoming buffers. 
+        3.  Implement the Committer (jj Integration): Create committer.ts. It must take 
+         the EffectDAG, intercept the WRITE_FILE and EXECUTE_TOOL nodes, 
+         enforce permissions, execute them, and immediately wrap the output in 
+         Bun.spawn(["jj", "commit", "-m", "Auto-commit: session-<uuid>"]). 
+        4.  Implement the SQLite Watcher: Write indexer.ts utilizing bun:sqlite and 
+         @parcel/watcher targeting the ~/newOS/Controls/ directory, surfacing the 
+         searchfs function for the Qwen 1.5B Navigator. 
+      Do not attempt to write monolithic agent loops. Keep the boundaries strictly 
+      decoupled via the sockets and jj version control. Acknowledge this technical 
+      breakdown and begin writing the code. 
+       
