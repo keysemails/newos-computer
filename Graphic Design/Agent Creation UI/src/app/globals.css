@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+:root {
+  /* Colors - from Figma */
+  --background: #ffffff;
+  --foreground: #1f2a37;
+  --muted: #afafaf;
+  --border: #f2f2f2;
+  --border-muted: #afafaf;
+  --card-bg: rgba(214, 214, 214, 0.1);
+
+  /* Shadows - from Figma glass cards */
+  --shadow-glass:
+    0px 253.79px 70.921px 0px rgba(0, 0, 0, 0),
+    0px 162.356px 65.059px 0px rgba(0, 0, 0, 0.01),
+    0px 91.435px 55.095px 0px rgba(0, 0, 0, 0.05);
+
+  --shadow-glass-sm:
+    0px 124.363px 34.753px 0px rgba(0, 0, 0, 0),
+    0px 79.558px 31.881px 0px rgba(0, 0, 0, 0.01),
+    0px 44.805px 26.998px 0px rgba(0, 0, 0, 0.05);
+
+  /* Border Radius - from Figma */
+  --radius-card: 40.524px;
+  --radius-button: 14.86px;
+  --radius-full: 9999px;
+
+  /* Animation timing */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-muted: var(--border-muted);
+  --color-card-bg: var(--card-bg);
+  --font-sans: var(--font-whyte), system-ui, sans-serif;
+  --font-display: var(--font-viafont), monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-whyte), system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Font utility classes */
+.font-display {
+  font-family: var(--font-viafont), monospace;
+}
+
+.font-ui {
+  font-family: var(--font-whyte), system-ui, sans-serif;
+}
+
+.font-heading {
+  font-family: var(--font-tex-gyre), Helvetica, Arial, sans-serif;
+  font-weight: 700;
+}
+
+/* Card styles - matches new Figma design */
+.card {
+  background: white;
+  border: 1.172px solid #d4d4d4;
+  border-radius: 20px;
+}
+
+.card-sm {
+  background: white;
+  border: 1px solid #dedede;
+  border-radius: 15.42px;
+}
+
+.card-outline {
+  background: white;
+  border: 1px solid #dedede;
+  border-radius: 15.42px;
+}
+
+/* Legacy glass classes - now using simple card style */
+.glass {
+  background: white;
+  border: 1.172px solid #d4d4d4;
+  border-radius: 20px;
+}
+
+.glass-sm {
+  background: white;
+  border: 1px solid #dedede;
+  border-radius: 15.42px;
+}
+
+.glass-outline {
+  background: white;
+  border: 1px solid #dedede;
+  border-radius: 15.42px;
+}
+
+/* Modern animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slideInFromBottom {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pulse-soft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* Animation utilities */
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s var(--ease-out-expo) forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s var(--ease-out-expo) forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.5s var(--ease-spring) forwards;
+}
+
+.animate-slide-up {
+  animation: slideInFromBottom 0.5s var(--ease-out-expo) forwards;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* Stagger delays */
+.delay-0 { animation-delay: 0ms; }
+.delay-1 { animation-delay: 50ms; }
+.delay-2 { animation-delay: 100ms; }
+.delay-3 { animation-delay: 150ms; }
+.delay-4 { animation-delay: 200ms; }
+.delay-5 { animation-delay: 250ms; }
+
+/* Hover transitions */
+.hover-lift {
+  transition: transform 0.3s var(--ease-out-expo), box-shadow 0.3s var(--ease-out-expo);
+}
+
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0px 280px 80px 0px rgba(0, 0, 0, 0),
+    0px 180px 72px 0px rgba(0, 0, 0, 0.01),
+    0px 100px 60px 0px rgba(0, 0, 0, 0.06);
+}
+
+.hover-scale {
+  transition: transform 0.3s var(--ease-out-expo);
+}
+
+.hover-scale:hover {
+  transform: scale(1.02);
+}
+
+/* Page transitions */
+.page-enter {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #e5e5e5;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d1d5db;
+}
+
+/* Focus states */
+*:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+/* Selection */
+::selection {
+  background: rgba(31, 42, 55, 0.1);
+}
